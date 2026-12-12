@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b3d2b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="צ'אנס"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style></head><body>
+<title>מנתח צ'אנס</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
+<style>
+/* Layout: felt-green hero (latest draw as four cards) → window chips → tab panels.
+   Phone: fixed bottom tab bar, one column. Desktop: tabs under the hero, two columns.
+   Playing cards are the visual anchor; red suits ♥ ♦ in card red, gold marks the selected game. */
+:root{
+  --bg:#edf2ef; --surface:#ffffff; --surface-2:#f3f7f4; --ink:#13211a; --mute:#5a6b62; --line:#d5dfd9;
+  --hero-a:#0b3d2b; --hero-b:#136046; --hero-ink:#ffffff; --hero-mute:#b6dac9;
+  --btn:#0f5a3e; --btn-ink:#ffffff; --accent:#12704c; --accent-soft:#d4eadf;
+  --gold:#c08a1e; --card-bg:#ffffff; --card-ink:#13211a; --card-red:#c62f39; --card-edge:#cfd9d3;
+  --hot:#d9572b; --cold:#2d6fb0; --good:#1d8549; --bad:#bf3a3a;
+  --shadow:0 1px 2px rgba(8,40,28,.06),0 6px 18px rgba(8,40,28,.07);
+  --font-display:"Rubik","Segoe UI",Arial,sans-serif;
+  --font-body:"Assistant","Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a1410; --surface:#111d18; --surface-2:#16251f; --ink:#e0ebe5; --mute:#90a59a; --line:#21332a;
+  --hero-a:#092c20; --hero-b:#0e4531; --hero-ink:#ffffff; --hero-mute:#9ccfb6;
+  --btn:#44b785; --btn-ink:#0a1410; --accent:#5bc897; --accent-soft:#15382a;
+  --gold:#e2b24c; --card-bg:#f6f4ee; --card-ink:#13211a; --card-red:#c62f39; --card-edge:#3a4d44;
+  --hot:#f07a4c; --cold:#5ea3e6; --good:#55c886; --bad:#f07272; --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a1410; --surface:#111d18; --surface-2:#16251f; --ink:#e0ebe5; --mute:#90a59a; --line:#21332a;
+  --hero-a:#092c20; --hero-b:#0e4531; --hero-ink:#ffffff; --hero-mute:#9ccfb6;
+  --btn:#44b785; --btn-ink:#0a1410; --accent:#5bc897; --accent-soft:#15382a;
+  --gold:#e2b24c; --card-bg:#f6f4ee; --card-ink:#13211a; --card-red:#c62f39; --card-edge:#3a4d44;
+  --hot:#f07a4c; --cold:#5ea3e6; --good:#55c886; --bad:#f07272; --shadow:none; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--font-body);direction:rtl;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+.hero{background:linear-gradient(155deg,var(--hero-a),var(--hero-b));color:var(--hero-ink);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:20px}
+.hero .wrap{display:grid;gap:14px}
+.htop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:44px;border-radius:7px;background:#fff;display:grid;place-items:center;font:700 1.3rem var(--font-display);color:#13211a;box-shadow:0 3px 8px rgba(0,0,0,.25);transform:rotate(-6deg)}
+.brand h1{font-size:1.35rem;font-weight:700;line-height:1.1}
+.brand small{display:block;color:var(--hero-mute);font-size:.82rem}
+.hbtn{font:600 .9rem var(--font-body);color:var(--hero-ink);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.last{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.last .lbl{font-size:.85rem;color:var(--hero-mute);line-height:1.3}
+.last .lbl b{display:block;color:var(--hero-ink);font:600 .98rem var(--font-display)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;display:grid;gap:12px;box-shadow:var(--shadow)}
+.steps{display:flex;flex-wrap:wrap;gap:10px}
+
+.nav{display:flex;gap:6px;margin-top:16px}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font:600 .98rem var(--font-body);padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--mute);cursor:pointer}
+.tab svg{width:20px;height:20px;flex:none}
+.tab[aria-selected="true"]{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+@media (max-width:719px){
+  .nav{position:fixed;inset:auto 0 0 0;margin:0;z-index:8;background:var(--surface);border-top:1px solid var(--line);gap:0;
+       padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-right,0px))}
+  .tab{flex-direction:column;gap:2px;font-size:.76rem;border:0;background:transparent;padding:6px 4px}
+  .tab[aria-selected="true"]{background:transparent;color:var(--accent)}
+  .tab[aria-selected="true"] svg{background:var(--accent-soft);border-radius:999px;padding:3px 14px;width:52px;height:28px;box-sizing:border-box}
+  main.wrap{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+}
+
+main.wrap{padding-block:16px 40px}
+.panel{display:grid;gap:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.cols>div{display:grid;gap:14px;min-width:0}
+@media (max-width:899px){.cols{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.box h2{font-size:1.05rem;font-weight:600}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.sub{color:var(--mute);font-size:.88rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 .95rem var(--font-body);min-height:44px;padding:8px 18px;border-radius:12px;border:1px solid var(--btn);background:var(--btn);color:var(--btn-ink);cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--accent);border-color:var(--line)}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:.88rem;border-radius:10px}
+.btn.grow{flex:1}
+.btn:disabled{opacity:.5;cursor:default}
+.icon-btn{min-width:36px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);display:inline-grid;place-items:center;cursor:pointer;font:600 .8rem var(--font-body);flex:none}
+.icon-btn.armed{color:var(--bad);border-color:var(--bad)}
+.icon-btn.done{color:var(--good);border-color:var(--good)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:600 .88rem var(--font-body);padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.winbar{display:flex;align-items:center;gap:10px}
+.winbar .sub{flex:none}
+
+/* playing cards */
+.pc{width:40px;height:54px;border-radius:7px;background:var(--card-bg);border:1px solid var(--card-edge);color:var(--card-ink);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;flex:none;line-height:1;font-family:var(--font-display);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.pc b{font-size:1.02rem;font-weight:600}
+.pc i{font-style:normal;font-size:.95rem;margin-top:3px}
+.pc.r{color:var(--card-red)}
+.pc.off{background:transparent;border-style:dashed;color:var(--mute);box-shadow:none}
+.pc.m{box-shadow:0 0 0 3px var(--good)}
+.pc.xs{width:30px;height:40px;border-radius:5px}
+.pc.xs b{font-size:.82rem}.pc.xs i{font-size:.72rem;margin-top:1px}
+.hero .pc{border-color:transparent;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.cards{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.big{display:flex;justify-content:center;gap:clamp(8px,3vw,16px);padding:18px 0 8px}
+.big .slot{display:grid;justify-items:center;gap:6px}
+.big .pc{width:clamp(58px,17vw,78px);height:clamp(80px,23vw,106px);border-radius:10px;box-shadow:0 4px 10px rgba(0,0,0,.12)}
+.big .pc b{font-size:clamp(1.4rem,6vw,1.9rem)}
+.big .pc i{font-size:clamp(1.2rem,5vw,1.6rem);margin-top:4px}
+.big .pc.off{box-shadow:none}
+.big .slot .sl{font-size:.78rem;color:var(--mute)}
+.mdesc{text-align:center;color:var(--mute);font-size:.9rem;margin-bottom:14px}
+.suitpick{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.suitpick .chip{min-width:52px;font-size:1rem}
+.suitpick .chip.r{color:var(--card-red)}
+.suitpick .chip[aria-pressed="true"].r{color:var(--card-red)}
+
+.list{display:grid}
+.li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0}
+.li .cards{flex:1;min-width:0}
+.li .meta{font-size:.8rem;color:var(--mute);text-align:start;line-height:1.3}
+.tk{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tk:last-child{border-bottom:0}
+.tk .top{display:flex;align-items:center;gap:8px}
+.tk .name{font-weight:700;font-size:.92rem}
+.tk .date{font-size:.8rem;color:var(--mute);margin-inline-start:auto}
+.tk .res{font-size:.86rem;color:var(--mute)}
+.pill{display:inline-block;font:600 .78rem var(--font-body);padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--mute);border:1px solid var(--line)}
+.pill.win{background:color-mix(in srgb,var(--good) 14%,var(--surface));color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--surface))}
+
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stepper button{width:36px;height:36px;border:0;background:var(--surface-2);color:var(--ink);font:600 1.1rem var(--font-body);cursor:pointer}
+.stepper span{min-width:32px;text-align:center;font:600 .95rem var(--font-display)}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;color:var(--ink);cursor:pointer}
+.switch input{width:18px;height:18px;accent-color:var(--accent)}
+
+.verdict{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);border-radius:12px;padding:12px;font-size:.92rem;margin-bottom:12px}
+.verdict .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);margin-top:7px;flex:none}
+.zrow{display:grid;grid-template-columns:7.6em 1fr 2.6em;align-items:center;gap:10px;padding:5px 0;font-size:.88rem}
+.zrow .zn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zrow .zv{font-variant-numeric:tabular-nums;color:var(--mute);text-align:left;direction:ltr}
+.ztrack{direction:ltr;position:relative;height:20px}
+.zband{position:absolute;left:18.75%;right:18.75%;top:4px;bottom:4px;background:var(--surface-2);border:1px dashed var(--line);border-radius:6px}
+.zmid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.zdot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--surface)}
+.zdot.up{background:var(--good)}.zdot.down{background:var(--bad)}
+.zaxis{direction:ltr;display:flex;justify-content:space-between;font-size:.72rem;color:var(--mute);margin-inline-start:calc(7.6em + 10px);margin-inline-end:calc(2.6em + 10px)}
+
+details{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+details>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.9rem;list-style:none;display:flex;align-items:center;gap:6px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";width:7px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+details[open]>summary::before{transform:rotate(-45deg)}
+details .body{display:grid;gap:10px;margin-top:10px;font-size:.9rem}
+.acc{padding:0;overflow:hidden}
+.acc details{border:0;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.acc details:last-child{border-bottom:0}
+.acc summary{padding:14px 16px;color:var(--ink);font-size:.98rem;justify-content:space-between}
+.acc summary::before{order:2}
+.acc summary .hint{font-weight:400;color:var(--mute);font-size:.84rem;margin-inline-start:auto;margin-inline-end:10px}
+.acc .body{padding:0 16px 16px;margin:0}
+
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:.78rem}
+td:first-child,th:first-child{text-align:start}
+.pos{color:var(--good);font-weight:700}.neg{color:var(--bad);font-weight:700}
+
+.heat{display:grid;grid-template-columns:28px repeat(8,minmax(0,1fr));gap:4px;align-items:center}
+.heat .hd{text-align:center;font:600 .8rem var(--font-display);color:var(--mute)}
+.heat .sy{text-align:center;font-size:1.15rem;line-height:1}
+.heat .sy.r{color:var(--card-red)}
+.hc{border-radius:8px;border:1px solid var(--line);text-align:center;padding:7px 0;font:600 .9rem var(--font-display);font-variant-numeric:tabular-nums}
+.legend{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--mute);margin-top:10px}
+.legend i{flex:1;max-width:160px;height:8px;border-radius:4px;background:linear-gradient(to left,var(--surface),var(--hot))}
+.legend.gap i{background:linear-gradient(to left,var(--surface),var(--cold))}
+.trio th,.trio td{padding:7px 4px}
+.trio td .pc{margin:0 auto}
+
+.manual{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.manual label{display:grid;gap:4px;text-align:center;font-size:1.1rem}
+.manual label.r{color:var(--card-red)}
+.manual select{width:100%;min-height:44px;font:600 1rem var(--font-display);text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--surface-2);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font:600 1.3rem var(--font-display);font-variant-numeric:tabular-nums}
+.stat span{font-size:.76rem;color:var(--mute)}
+.empty{text-align:center;padding:24px 8px;color:var(--mute);font-size:.92rem}
+textarea{width:100%;min-height:110px;font:13px/1.4 monospace;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.92rem;z-index:20;max-width:calc(100% - 32px);text-align:center}
+@media (max-width:719px){.toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}}
+@media (prefers-reduced-motion:no-preference){.tab,.chip,.btn{transition:background .15s,color .15s,border-color .15s}}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="htop">
+      <div class="brand"><div class="logo" aria-hidden="true">A</div><div><h1>מנתח צ'אנס</h1><small>4 קלפים · 7 עד A</small></div></div>
+      <button class="hbtn" id="updbtn" aria-expanded="false" aria-controls="sheet">עדכון תוצאות</button>
+    </div>
+    <div class="last" id="last"><p class="lbl">טוען נתונים…</p></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="sheet" id="sheet" hidden>
+    <div><h2 style="font-size:1rem">עדכון תוצאות ממפעל הפיס</h2><p class="sub" id="datastat"></p></div>
+    <div class="steps">
+      <a class="btn ghost grow" href="https://pais.co.il/chance/chance_resultsDownload.aspx" target="_blank" rel="noopener">1 · הורד קובץ</a>
+      <label class="btn grow" for="file">2 · טען את הקובץ</label>
+      <input class="vh" type="file" id="file" accept=".csv,text/csv,text/plain,application/octet-stream">
+    </div>
+    <p class="sub" id="syncstat"></p>
+  </section>
+
+  <nav class="nav" role="tablist" aria-label="מסכים">
+    <button class="tab" role="tab" data-tab="forecast" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8l2.5 4-2.5 4-2.5-4z" fill="currentColor"/></svg>תחזית</button>
+    <button class="tab" role="tab" data-tab="analysis" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>ניתוח</button>
+    <button class="tab" role="tab" data-tab="mine" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg>הטורים שלי</button>
+  </nav>
+
+  <div class="winbar" id="winbar" style="margin-top:14px">
+    <span class="sub">חלון:</span>
+    <div class="chips" id="wins" role="group" aria-label="חלון ניתוח"></div>
+  </div>
+
+  <!-- FORECAST -->
+  <section class="panel" id="p-forecast" style="margin-top:14px">
+    <div class="cols">
+      <div>
+        <div class="box">
+          <div class="chead"><h2>הצעה להגרלה הבאה</h2><span class="sub" id="nextsub"></span></div>
+          <div class="chips" id="methods" role="group" aria-label="שיטה"></div>
+          <div class="big" id="big"></div>
+          <div class="suitpick" id="suitpick" role="group" aria-label="צורות שמשחקים"></div>
+          <p class="mdesc" id="mdesc" style="margin-top:10px"></p>
+          <div class="row"><button class="btn grow" id="save1">שמור טור</button><button class="btn ghost grow" id="again">טור אחר</button></div>
+        </div>
+        <div class="box">
+          <div class="chead"><h2>טורים נוספים</h2>
+            <div class="stepper" aria-label="מספר טורים"><button id="ntminus" aria-label="פחות">−</button><span id="ntval">5</span><button id="ntplus" aria-label="יותר">+</button></div>
+          </div>
+          <div class="list" id="extra"></div>
+          <div class="row" style="margin-top:12px;justify-content:flex-end">
+            <button class="btn ghost sm" id="saveall">שמור הכל</button><button class="btn ghost sm" id="expsugg">ייצוא</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="box">
+          <div class="chead"><h2>האם זה עובד?</h2><span class="sub" id="btn-n"></span></div>
+          <div class="verdict"><span class="dot"></span><p id="verdict"></p></div>
+          <div id="zchart"></div>
+          <div class="zaxis"><span>‎-3</span><span>0</span><span>+3</span></div>
+          <details><summary>טבלה מלאה והסבר</summary>
+            <div class="body">
+              <p>כל הגרלה נחזתה רק מההגרלות שלפניה. "פגיעה" = הקלף הנכון בצורה אחת (צפוי 12.5%). Z בין ‎-2 ל-2 = אין הבדל מאקראי.</p>
+              <div class="tbl"><table id="bt"></table></div>
+              <p class="sub">סיכוי לזכייה: צ'אנס 1 – 1 ל-8 · צ'אנס 2 – 1 ל-64 · צ'אנס 3 – 1 ל-512 · צ'אנס 4 – 1 ל-4,096.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section class="panel" id="p-analysis" hidden style="margin-top:14px">
+    <div class="cols">
+      <div>
+        <div class="box">
+          <div class="chead"><h2>מפת הקלפים</h2>
+            <div class="chips" role="group" aria-label="תצוגה"><button class="chip" data-heat="freq" aria-pressed="true">תדירות</button><button class="chip" data-heat="gap" aria-pressed="false">מאז יצא</button></div>
+          </div>
+          <div class="heat" id="heat"></div>
+          <div class="legend" id="legend"><span id="leglo"></span><i></i><span id="leghi"></span></div>
+        </div>
+      </div>
+      <div>
+        <div class="box"><h2 style="margin-bottom:10px">בולטים בחלון</h2><div class="tbl"><table class="trio" id="trio"></table></div></div>
+        <div class="box acc">
+          <details><summary>קלף שחוזר מההגרלה הקודמת<span class="hint" id="h-rep"></span></summary><div class="body" id="repeat"></div></details>
+          <details><summary>האם ההגרלה הוגנת?<span class="hint" id="h-fair"></span></summary><div class="body" id="fair"></div></details>
+          <details><summary>הגרלות אחרונות<span class="hint" id="h-recent"></span></summary><div class="body"><div class="list" id="recent"></div></div></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MY TICKETS -->
+  <section class="panel" id="p-mine" hidden style="margin-top:14px">
+    <div class="cols">
+      <div>
+        <div class="box">
+          <div class="chead"><h2>הטורים שלי</h2><label class="switch"><input type="checkbox" id="past"> מול 1,000 הגרלות אחרונות</label></div>
+          <div class="stats" id="stats"></div>
+          <div id="mine" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div>
+        <div class="box">
+          <h2 style="margin-bottom:12px">הוסף טור משלך</h2>
+          <div class="manual" id="manual"></div>
+          <p class="sub" style="margin-top:8px">השאר "—" בצורה שלא משחקים בה.</p>
+          <button class="btn" id="madd" style="width:100%;margin-top:12px">הוסף טור</button>
+        </div>
+        <div class="box">
+          <h2 style="margin-bottom:12px">ייצוא</h2>
+          <div class="row"><button class="btn ghost grow" id="expmine">קובץ CSV</button><button class="btn ghost grow" id="copymine">העתק</button></div>
+          <div id="copybox" hidden style="margin-top:10px"><textarea id="copyta" readonly aria-label="טורים להעתקה"></textarea></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ================= model ================= */
+const RANKS=['7','8','9','10','J','Q','K','A'];
+const NR=8, P1=1/8;
+// csv column order is ♣ ♦ ♥ ♠ (col 0..3); screen order is ♠ ♥ ♦ ♣ (right to left)
+const SUITS=[{col:3,name:'עלה',sym:'♠',red:false},{col:2,name:'לב',sym:'♥',red:true},{col:1,name:'יהלום',sym:'♦',red:true},{col:0,name:'תלתן',sym:'♣',red:false}];
+const SYM=c=>SUITS.find(s=>s.col===c);
+const VS='︎';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const fmtDate=t=>{const d=new Date(t);return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`};
+const nf=v=>v.toLocaleString('he-IL');
+const pct=(v,d=1)=>(100*v).toFixed(d)+'%';
+
+const S={D:[],tickets:[],ctx:null,W:20,main:null,extra:[]};
+const caps={dl:null,inViewer:!!(window.claude&&typeof window.claude.use==='function')};
+const PFX='chance_';
+const store={
+  mode:'local',db:null,uid:null,
+  getLocal(k){try{const v=localStorage.getItem(PFX+k);return v?JSON.parse(v):null}catch{return null}},
+  setLocal(k,v){try{localStorage.setItem(PFX+k,JSON.stringify(v));return true}catch{return false}},
+  ref(k){return this.db.doc('data/users/'+this.uid+'/'+k)},
+  async getRemote(k){if(this.mode!=='db')return null;try{const s=await this.ref(k).get();return s.exists?s.data().v:null}catch{return null}},
+  async setRemote(k,v){if(this.mode!=='db')return;try{await this.ref(k).set({v})}catch(e){
+    if(e&&e.code==='invalid_argument'){this.mode='local';renderSync();toast('לא ניתן לשמור בחשבון. הנתונים נשמרים במכשיר בלבד.')}
+    else toast('השמירה בחשבון נכשלה. הנתונים נשמרו במכשיר.')}}
+};
+let chain=Promise.resolve();const queue=fn=>{chain=chain.then(fn).catch(()=>{});return chain};
+
+/* compact form: "id|dd/mm/yyyy|c d h s" rows joined by ";" */
+const pack=D=>D.map(d=>d.id+'|'+d.date+'|'+d.v.join('')).join(';');
+function unpack(s){const out=[];if(!s)return out;for(const r of s.split(';')){const [id,date,v]=r.split('|');const m=date&&date.match(/(\d+)\/(\d+)\/(\d+)/);if(!m||!v||v.length!==4)continue;out.push({id:+id,date,t:Date.UTC(+m[3],m[2]-1,+m[1]),v:[...v].map(Number)})}return out}
+function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{return new TextDecoder('windows-1255').decode(buf)}}
+function parse(txt){
+  const lines=txt.split(/\r?\n/);let idx=[2,3,4,5];
+  const h=lines.find(l=>/עלה/.test(l)&&/תלתן/.test(l));
+  if(h){const c=h.split(',').map(x=>x.trim());const f=n=>c.findIndex(x=>x.includes(n));const a=[f('תלתן'),f('יהלום'),f('לב'),f('עלה')];if(a.every(x=>x>=0))idx=a}
+  const out=[];
+  for(const line of lines){const c=line.split(',').map(x=>x.replace(/"/g,'').trim());if(c.length<6)continue;
+    const dm=c[0].match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!dm)continue;const id=parseInt(c[1]);
+    const v=idx.map(i=>RANKS.indexOf((c[i]||'').toUpperCase()));if(!(id>0)||v.some(x=>x<0))continue;
+    out.push({id,date:c[0],t:Date.UTC(+dm[3],dm[2]-1,+dm[1]),v})}
+  return out.sort((a,b)=>a.t-b.t||a.id-b.id);
+}
+function merge(a,b){if(!a.length)return b;if(!b.length)return a;const m=new Map();for(const d of a)m.set(d.id,d);for(const d of b)m.set(d.id,d);return [...m.values()].sort((x,y)=>x.t-y.t||x.id-y.id)}
+function persistDraws(){
+  if(!store.setLocal('draws',pack(S.D))) store.setLocal('draws',pack(S.D.slice(-15000)));
+  const recent=pack(S.D.slice(-3000));queue(()=>store.setRemote('draws',recent));
+}
+function persistTickets(){store.setLocal('tickets',S.tickets);if(store.mode==='db')store.setLocal('synced',S.tickets.map(t=>t.id));const v={list:S.tickets.slice()};queue(()=>store.setRemote('tickets',v))}
+
+/* ================= strategies (one card per suit) ================= */
+function pickBy(score,r,sign=1){let best=[],bv=-Infinity;for(let i=0;i<NR;i++){const v=sign*score[i];if(v>bv){bv=v;best=[i]}else if(v===bv)best.push(i)}return best[Math.floor(r()*best.length)]}
+function wPick(w,r){let tot=0;for(let i=0;i<NR;i++)tot+=w[i];let u=r()*tot;for(let i=0;i<NR;i++){u-=w[i];if(u<=0)return i}return NR-1}
+const each=fn=>[0,1,2,3].map(fn);
+const STRATS=[
+  {name:'חמים',desc:'הקלף שיצא הכי הרבה בכל צורה',f:(c,r)=>each(s=>pickBy(c.f[s],r))},
+  {name:'קרים',desc:'הקלף שיצא הכי מעט בכל צורה',f:(c,r)=>each(s=>pickBy(c.f[s],r,-1))},
+  {name:'באיחור',desc:'הקלף שלא יצא הכי הרבה זמן',f:(c,r)=>each(s=>pickBy(c.last[s],r,-1))},
+  {name:'חזרה על אחרונה',desc:'הקלפים של ההגרלה הקודמת',f:c=>c.prev.v.slice()},
+  {name:'אקראי משוקלל',desc:'הגרלה לפי תדירות בחלון',f:(c,r)=>each(s=>wPick(Array.from(c.f[s],v=>v+1),r))},
+  {name:'אקראי לגמרי',desc:'קו הבסיס להשוואה',f:(c,r)=>each(()=>Math.floor(r()*NR))},
+];
+
+function backtest(W,r){
+  const D=S.D,N=D.length;
+  const f=each(()=>new Int32Array(NR)),last=each(()=>new Int32Array(NR).fill(-1));
+  const START=Math.min(N-1,Math.max(W>=N?500:W,500));
+  const acc=STRATS.map(()=>({h:0,n:0,all4:0,draws:0}));let rep=0,repN=0;
+  for(let i=0;i<N;i++){
+    if(i>=START){
+      const c={f,last,prev:D[i-1]};
+      STRATS.forEach((st,k)=>{const p=st.f(c,r);let hit=0;for(let s=0;s<4;s++)if(p[s]===D[i].v[s])hit++;const a=acc[k];a.h+=hit;a.n+=4;a.draws++;if(hit===4)a.all4++});
+      for(let s=0;s<4;s++){repN++;if(D[i].v[s]===D[i-1].v[s])rep++}
+    }
+    for(let s=0;s<4;s++){f[s][D[i].v[s]]++;last[s][D[i].v[s]]=i;if(i-W>=0)f[s][D[i-W].v[s]]--}
+  }
+  return {acc,rep:rep/repN,ctx:{f,last,prev:D[N-1],N}};
+}
+
+/* ================= tickets ================= */
+function newTicket(v,label){const L=S.D.at(-1);return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),v:v.slice(),label,created:Date.now(),afterId:L?L.id:0}}
+const playN=v=>v.filter(x=>x>=0).length;
+function checkTicket(t,past){
+  const k=playN(t.v);const ds=past?S.D.slice(-1000):S.D.filter(d=>d.id>t.afterId);let wins=0;
+  for(const d of ds){let ok=true;for(let s=0;s<4;s++)if(t.v[s]>=0&&t.v[s]!==d.v[s]){ok=false;break}if(ok)wins++}
+  return {count:ds.length,wins,k,last:ds.at(-1),exp:ds.length/Math.pow(8,k)};
+}
+const hitsOn=(t,d)=>{let h=0;for(let s=0;s<4;s++)if(t.v[s]>=0&&t.v[s]===d.v[s])h++;return h};
+
+/* ================= export ================= */
+function csvOf(list,withRes){
+  const head=['שם','תאריך שמירה','עלה','לב','יהלום','תלתן'].concat(withRes?['הגרלות שנבדקו','זכיות']:[]);
+  const lines=[head.join(',')];
+  for(const t of list){const row=[t.label,fmtDate(t.created||Date.now()),...[3,2,1,0].map(c=>t.v[c]>=0?RANKS[t.v[c]]:'-')];
+    if(withRes){const r=checkTicket(t,$('past').checked);row.push(r.count,r.wins)}
+    lines.push(row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))}
+  return '﻿'+lines.join('\r\n');
+}
+async function saveFile(name,text){
+  if(caps.dl){try{await caps.dl.save({filename:name,data:text});toast('הקובץ נשמר')}catch(e){const c=e&&e.code;if(c==='declined')return;
+    toast(c==='host_unavailable'?'האפליקציה לא שומרת קבצים. פתח בדפדפן Chrome או השתמש ב"העתק".':'השמירה לא הצליחה. נסה "העתק".')}return}
+  if(caps.inViewer){toast('שמירת קבצים לא זמינה כאן. השתמש ב"העתק".');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+
+/* ================= UI ================= */
+const WINS=[['10',10],['20',20],['50',50],['100',100],['500',500],['all','הכל']];
+const ui={method:0,nt:5,heat:'freq',win:'20',play:[true,true,true,true]};
+function card(c,rank,cls=''){const s=SYM(c);if(rank<0)return `<span class="pc off ${cls}" aria-label="${s.name}: לא משחק"><b>—</b><i>${s.sym}${VS}</i></span>`;
+  return `<span class="pc ${s.red?'r':''} ${cls}" aria-label="${RANKS[rank]} ${s.name}"><b>${RANKS[rank]}</b><i>${s.sym}${VS}</i></span>`}
+function cardsHTML(v,match,size=''){return `<div class="cards">${SUITS.map(s=>card(s.col,v[s.col],size+(match&&v[s.col]>=0&&match[s.col]===v[s.col]?' m':''))).join('')}</div>`}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)}
+function load(k,d){try{const v=localStorage.getItem(PFX+'ui_'+k);return v===null?d:JSON.parse(v)}catch{return d}}
+function keep(k,v){try{localStorage.setItem(PFX+'ui_'+k,JSON.stringify(v))}catch{}}
+const masked=v=>v.map((x,c)=>ui.play[c]?x:-1);
+const gameName=k=>`צ'אנס ${k}`;
+
+function renderHero(){
+  if(!S.D.length){$('last').innerHTML='<p class="lbl"><b>אין עדיין תוצאות</b>לחץ "עדכון תוצאות" כדי לטעון קובץ</p>';return}
+  const L=S.D.at(-1);const today=S.D.filter(d=>d.date===L.date).length;
+  $('last').innerHTML=`<p class="lbl">הגרלה אחרונה<b>${nf(L.id)} · ${esc(L.date)}</b>${today} הגרלות ביום הזה</p>${cardsHTML(L.v)}`;
+  $('datastat').textContent=`יש ${nf(S.D.length)} הגרלות, מ-${S.D[0].date} עד ${L.date}. כדי לעדכן: הורד את הקובץ וטען אותו.`;
+}
+function renderSync(){$('syncstat').textContent=store.mode==='db'?'ההגרלות האחרונות והטורים שלך מסונכרנים בין המחשב לטלפון.':'הנתונים נשמרים במכשיר הזה.'}
+function renderWins(){$('wins').innerHTML=WINS.map(([v,l])=>`<button class="chip" data-win="${v}" aria-pressed="${ui.win===v}">${l}${v==='all'?'':' הגרלות'}</button>`).join('')}
+const curW=()=>ui.win==='all'?S.D.length:Math.min(+ui.win,S.D.length);
+
+function analyze(){
+  renderHero();renderWins();
+  if(!S.D.length){$('big').innerHTML='';$('mdesc').textContent='טען קובץ תוצאות כדי לקבל הצעות.';renderMine();return}
+  const W=curW();S.W=W;const bt=backtest(W,rng(12345));S.ctx=bt.ctx;
+  $('nextsub').textContent=ui.win==='all'?'לפי כל ההגרלות':`לפי ${W} הגרלות`;
+  renderMethods();renderSuitPick();genSugg();renderTest(bt);
+  renderHeat();renderTrio();renderRepeat(bt);renderFair();renderRecent();renderMine();
+}
+
+/* forecast */
+function renderMethods(){$('methods').innerHTML=STRATS.map((st,i)=>`<button class="chip" data-m="${i}" aria-pressed="${i===ui.method}">${st.name}</button>`).join('')}
+function renderSuitPick(){
+  $('suitpick').innerHTML=SUITS.map(s=>`<button class="chip ${s.red?'r':''}" data-suit="${s.col}" aria-pressed="${ui.play[s.col]}" aria-label="${s.name}">${s.sym}${VS}</button>`).join('');
+}
+let R=rng((Date.now()^Math.floor(Math.random()*1e9))>>>0);
+function genOne(){const st=STRATS[ui.method];S.main={label:st.name,desc:st.desc,v:st.f(S.ctx,R)};renderBig()}
+function renderBig(){
+  const t=S.main;if(!t)return;const v=masked(t.v);const k=playN(v);
+  $('big').innerHTML=SUITS.map(s=>`<div class="slot">${card(s.col,v[s.col])}<span class="sl">${s.name}</span></div>`).join('');
+  $('mdesc').textContent=k?`${gameName(k)} · ${t.desc} · סיכוי 1 ל-${nf(Math.pow(8,k))}`:'בחר לפחות צורה אחת';
+  $('save1').disabled=!k;$('save1').textContent='שמור טור';
+}
+function genExtra(){
+  S.extra=[];for(let i=0;i<ui.nt;i++)S.extra.push({label:'אקראי משוקלל',v:STRATS[4].f(S.ctx,R)});
+  $('ntval').textContent=ui.nt;
+  $('extra').innerHTML=S.extra.length?S.extra.map((t,i)=>`<div class="li">${cardsHTML(masked(t.v),null,'xs')}<button class="icon-btn" data-save="${i}" aria-label="שמור טור">שמור</button></div>`).join(''):'<p class="empty">בחר כמה טורים להציג</p>';
+}
+function genSugg(){if(!S.ctx)return;genOne();genExtra()}
+
+function renderTest(bt){
+  const rows=STRATS.map((st,k)=>{const a=bt.acc[k];const p=a.h/a.n;return {st,a,p,z:(p-P1)/Math.sqrt(P1*(1-P1)/a.n)}});
+  const out=rows.filter(r=>Math.abs(r.z)>=2);
+  $('btn-n').textContent=`${nf(bt.acc[0].draws)} הגרלות`;
+  $('verdict').textContent=!out.length
+    ?'אף שיטה לא יצאה מטווח המקריות. כולן פוגעות כמו ניחוש, בקלף אחד מכל 8.'
+    :`"${out.map(r=>r.st.name).join('", "')}" יצא מהטווח בחלון הזה בלבד. עם ${STRATS.length} שיטות ו-6 חלונות זה קורה במקרה. בדוק חלונות אחרים.`;
+  $('zchart').innerHTML=rows.map(r=>{const c=Math.max(-3.2,Math.min(3.2,r.z));const pos=((c+3.2)/6.4*100).toFixed(1);
+    return `<div class="zrow"><span class="zn">${r.st.name}</span><div class="ztrack"><div class="zband"></div><div class="zmid"></div><div class="zdot ${Math.abs(r.z)>=2?(r.z>0?'up':'down'):''}" style="left:${pos}%"></div></div><span class="zv">${r.z.toFixed(1)}</span></div>`}).join('');
+  const e4=bt.acc[0].draws/4096;
+  let h=`<tr><th>שיטה</th><th>פגיעה לצורה</th><th>4 מתוך 4</th><th>Z</th></tr><tr><td class="sub">אקראי (צפוי)</td><td>12.50%</td><td>${e4.toFixed(1)}</td><td>0</td></tr>`;
+  rows.forEach(r=>{h+=`<tr><td>${r.st.name}</td><td>${pct(r.p,2)}</td><td>${r.a.all4}</td><td class="${Math.abs(r.z)>=2?(r.z>0?'pos':'neg'):''}">${r.z.toFixed(2)}</td></tr>`});
+  $('bt').innerHTML=h;
+}
+
+/* analysis */
+function renderHeat(){
+  const c=S.ctx,gap=ui.heat==='gap';const val=(s,i)=>gap?(c.last[s][i]<0?c.N:c.N-1-c.last[s][i]):c.f[s][i];
+  let lo=Infinity,hi=-Infinity;for(let s=0;s<4;s++)for(let i=0;i<NR;i++){const v=val(s,i);lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  let h='<span></span>'+RANKS.map(r=>`<span class="hd">${r}</span>`).join('');
+  for(const s of SUITS){h+=`<span class="sy ${s.red?'r':''}" aria-label="${s.name}">${s.sym}${VS}</span>`;
+    for(let i=0;i<NR;i++){const v=val(s.col,i);const t=hi>lo?(v-lo)/(hi-lo):0;h+=`<span class="hc" style="background:color-mix(in srgb, var(${gap?'--cold':'--hot'}) ${Math.round(t*70)}%, var(--surface))">${v}</span>`}}
+  $('heat').innerHTML=h;$('legend').className='legend'+(gap?' gap':'');
+  $('leglo').textContent=gap?'יצא עכשיו':'מעט';$('leghi').textContent=gap?`לא יצא ${hi} הגרלות`:`${hi} פעמים`;
+  document.querySelectorAll('[data-heat]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.heat===ui.heat)));
+}
+function renderTrio(){
+  const c=S.ctx,r=rng(3);
+  const hot=each(s=>pickBy(c.f[s],r)),cold=each(s=>pickBy(c.f[s],r,-1)),due=each(s=>pickBy(c.last[s],r,-1));
+  const row=(lab,v)=>`<tr><td>${lab}</td>${SUITS.map(s=>`<td>${card(s.col,v[s.col],'xs')}</td>`).join('')}</tr>`;
+  $('trio').innerHTML=`<tr><th></th>${SUITS.map(s=>`<th>${s.name}</th>`).join('')}</tr>`+row('חם',hot)+row('קר',cold)+row('באיחור',due);
+}
+function renderRepeat(bt){
+  const L=S.D.at(-1),P=S.D.at(-2);const same=SUITS.filter(s=>L.v[s.col]===P.v[s.col]);
+  $('h-rep').textContent=pct(bt.rep);
+  $('repeat').innerHTML=`<p>לאורך ההיסטוריה, קלף חזר על עצמו מההגרלה הקודמת באותה צורה ב-<b>${pct(bt.rep,2)}</b> מהמקרים. באקראי צפוי <b>12.50%</b>. אין "קלף חם" שנוטה לחזור.</p>
+    <p class="sub">בהגרלה האחרונה ${same.length?'חזר הקלף ב'+same.map(s=>s.name).join(', '):'לא חזר אף קלף מההגרלה שלפניה'}.</p>`;
+}
+function renderFair(){
+  const N=S.D.length;let worst=0,chiMax=0;
+  for(let s=0;s<4;s++){const f=new Array(NR).fill(0);for(const d of S.D)f[d.v[s]]++;const e=N/NR;let chi=0;for(let i=0;i<NR;i++){chi+=(f[i]-e)**2/e;worst=Math.max(worst,Math.abs(f[i]/N-P1))}chiMax=Math.max(chiMax,chi)}
+  const fair=chiMax<14.07;
+  $('h-fair').textContent=fair?'כן':'לבדיקה';
+  $('fair').innerHTML=`<p>על פני ${nf(N)} הגרלות, כל קלף יצא בין ${pct(P1-worst,2)} ל-${pct(P1+worst,2)} מהפעמים בכל צורה (צפוי 12.50%).</p>
+    <p class="sub">${fair?'ההפרשים קטנים מדי כדי להיחשב לא מקריים (מבחן χ² בכל צורה).':'נמצאה סטייה באחת הצורות. מומלץ לבדוק שוב אחרי עדכון.'}</p>`;
+}
+function renderRecent(){
+  const n=Math.min(12,S.D.length);$('h-recent').textContent=`${n} אחרונות`;
+  let h='';for(let i=S.D.length-1;i>=S.D.length-n;i--){const d=S.D[i];h+=`<div class="li">${cardsHTML(d.v,null,'xs')}<span class="meta">${nf(d.id)}<br>${esc(d.date.slice(0,5))}</span></div>`}
+  $('recent').innerHTML=h;
+}
+
+/* my tickets */
+function renderManual(){
+  $('manual').innerHTML=SUITS.map(s=>`<label class="${s.red?'r':''}">${s.sym}${VS}<select id="mc${s.col}" aria-label="${s.name}"><option value="-1">—</option>${RANKS.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>`).join('');
+}
+function renderMine(){
+  const past=$('past').checked;
+  if(!S.tickets.length){$('stats').innerHTML='';$('mine').innerHTML='<p class="empty">אין עדיין טורים. שמור טור מ"תחזית" או הוסף טור משלך.</p>';return}
+  let checks=0,wins=0;
+  const html=S.tickets.slice().reverse().map(t=>{
+    const r=checkTicket(t,past);checks+=r.count;wins+=r.wins;
+    let res,pill=`<span class="pill">${gameName(r.k)}</span>`;
+    if(!r.count) res='ממתין להגרלה הבאה';
+    else{const h=hitsOn(t,r.last);
+      res=`הגרלה ${nf(r.last.id)}: <b>${h===r.k?'זכייה!':`${h} מתוך ${r.k}`}</b> · ${r.wins} זכיות ב-${nf(r.count)} הגרלות (צפוי ${r.exp<10?r.exp.toFixed(1):nf(Math.round(r.exp))})`;
+      if(r.wins)pill+=` <span class="pill win">${r.wins}× זכייה</span>`}
+    return `<div class="tk"><div class="top"><span class="name">${esc(t.label)}</span>${pill}<span class="date">${fmtDate(t.created)}</span><button class="icon-btn" data-del="${esc(t.id)}" aria-label="מחק טור">✕</button></div>
+      ${cardsHTML(t.v,r.last?r.last.v:null)}<p class="res">${res}</p></div>`}).join('');
+  $('stats').innerHTML=`<div class="stat"><b>${S.tickets.length}</b><span>טורים</span></div><div class="stat"><b>${nf(checks)}</b><span>בדיקות</span></div><div class="stat"><b>${nf(wins)}</b><span>זכיות</span></div>`;
+  $('mine').innerHTML=html;
+}
+function saveTicket(t){S.tickets.push(t);persistTickets();renderMine()}
+
+/* wiring */
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));
+  ['forecast','analysis','mine'].forEach(p=>$('p-'+p).hidden=p!==name);
+  $('winbar').hidden=name==='mine';keep('tab',name);
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.tab);window.scrollTo({top:0})}));
+$('updbtn').addEventListener('click',()=>{const s=$('sheet');s.hidden=!s.hidden;$('updbtn').setAttribute('aria-expanded',String(!s.hidden))});
+$('wins').addEventListener('click',e=>{const b=e.target.closest('[data-win]');if(!b||b.dataset.win===ui.win)return;ui.win=b.dataset.win;keep('win',ui.win);analyze()});
+$('methods').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;ui.method=+b.dataset.m;keep('method',ui.method);
+  document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));genOne()});
+$('suitpick').addEventListener('click',e=>{const b=e.target.closest('[data-suit]');if(!b)return;const c=+b.dataset.suit;ui.play[c]=!ui.play[c];keep('play',ui.play);
+  b.setAttribute('aria-pressed',String(ui.play[c]));renderBig();genExtra()});
+$('again').addEventListener('click',genOne);
+$('save1').addEventListener('click',()=>{if(!S.main)return;const v=masked(S.main.v);if(!playN(v))return;saveTicket(newTicket(v,S.main.label));$('save1').textContent='נשמר ✓';$('save1').disabled=true;toast('נשמר ב"הטורים שלי"')});
+$('ntminus').addEventListener('click',()=>{ui.nt=Math.max(0,ui.nt-1);keep('nt',ui.nt);genExtra()});
+$('ntplus').addEventListener('click',()=>{ui.nt=Math.min(30,ui.nt+1);keep('nt',ui.nt);genExtra()});
+$('extra').addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const t=S.extra[+b.dataset.save];const v=masked(t.v);if(!playN(v))return;
+  saveTicket(newTicket(v,t.label));b.textContent='✓';b.classList.add('done');b.disabled=true;toast('הטור נשמר')});
+$('saveall').addEventListener('click',()=>{if(!S.extra.length||!ui.play.some(Boolean))return;S.extra.forEach(t=>S.tickets.push(newTicket(masked(t.v),t.label)));persistTickets();renderMine();
+  document.querySelectorAll('#extra [data-save]').forEach(b=>{b.textContent='✓';b.classList.add('done');b.disabled=true});toast(`${S.extra.length} טורים נשמרו`)});
+$('expsugg').addEventListener('click',()=>{const list=[S.main,...S.extra].filter(Boolean).map(t=>({label:t.label,v:masked(t.v)}));if(list.length)saveFile(`chance-suggestions-${stamp()}.csv`,csvOf(list,false))});
+document.querySelectorAll('[data-heat]').forEach(b=>b.addEventListener('click',()=>{ui.heat=b.dataset.heat;renderHeat()}));
+$('past').addEventListener('change',renderMine);
+$('mine').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.classList.contains('armed')){S.tickets=S.tickets.filter(t=>t.id!==b.dataset.del);persistTickets();renderMine();toast('הטור נמחק');return}
+  b.classList.add('armed');b.textContent='למחוק?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='✕'}},3000)});
+$('madd').addEventListener('click',()=>{
+  const v=[0,1,2,3].map(c=>parseInt($('mc'+c).value));if(!playN(v)){toast('בחר קלף בצורה אחת לפחות');return}
+  saveTicket(newTicket(v,'טור שלי'));[0,1,2,3].forEach(c=>$('mc'+c).value='-1');toast('הטור נוסף')});
+$('expmine').addEventListener('click',()=>{if(!S.tickets.length){toast('אין טורים שמורים');return}saveFile(`chance-my-tickets-${stamp()}.csv`,csvOf(S.tickets,true))});
+$('copymine').addEventListener('click',()=>{
+  if(!S.tickets.length){toast('אין טורים שמורים');return}
+  const txt=S.tickets.map(t=>SUITS.map(s=>s.sym+' '+(t.v[s.col]>=0?RANKS[t.v[s.col]]:'-')).join('  ')).join('\n');
+  const fb=()=>{$('copybox').hidden=false;$('copyta').value=txt;$('copyta').select()};
+  try{navigator.clipboard.writeText(txt).then(()=>toast('הטורים הועתקו'),fb)}catch{fb()}});
+$('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const D=parse(decode(await f.arrayBuffer()));e.target.value='';
+  if(D.length<50){toast("זה לא קובץ תוצאות צ'אנס. הורד אותו ממפעל הפיס בכפתור 1.");return}
+  const before=S.D.length?S.D.at(-1).id:0;S.D=merge(S.D,D);const added=S.D.filter(d=>d.id>before).length;
+  persistDraws();analyze();$('sheet').hidden=true;$('updbtn').setAttribute('aria-expanded','false');
+  toast(before?(added?`נוספו ${nf(added)} הגרלות חדשות`:'אין הגרלות חדשות בקובץ'):'הקובץ נטען');
+});
+
+/* boot */
+(async function boot(){
+  ui.win=load('win','20');if(!WINS.some(w=>w[0]===ui.win))ui.win='20';
+  ui.method=Math.min(STRATS.length-1,Math.max(0,+load('method',0)||0));ui.nt=Math.min(30,Math.max(0,+load('nt',5)));
+  const pl=load('play',null);if(Array.isArray(pl)&&pl.length===4)ui.play=pl.map(Boolean);
+  renderManual();showTab(load('tab','forecast'));
+  try{S.D=unpack(store.getLocal('draws'))}catch{S.D=[]}
+  S.tickets=store.getLocal('tickets')||[];
+  try{const r=await fetch('Chance.csv');if(r.ok){const D=parse(decode(await r.arrayBuffer()));if(D.length)S.D=merge(D,S.D)}}catch{}
+  if(!S.D.length)$('sheet').hidden=false;
+  renderSync();analyze();
+  if(!caps.inViewer)return;
+  try{
+    const [db,user,dl]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('downloads')]);
+    caps.dl=dl;const uid=user?await user.id():null;
+    if(db&&uid){store.db=db;store.uid=uid;store.mode='db'}
+  }catch{}
+  renderSync();
+  if(store.mode!=='db')return;
+  const [rd,rt]=await Promise.all([store.getRemote('draws'),store.getRemote('tickets')]);
+  let changed=false;
+  if(rd){const R2=unpack(rd);const lastId=S.D.length?S.D.at(-1).id:0;if(R2.length&&R2.at(-1).id>lastId){S.D=merge(S.D,R2);changed=true;store.setLocal('draws',pack(S.D))}
+    else if(S.D.length&&(!R2.length||R2.at(-1).id<lastId))persistDraws()}
+  else if(S.D.length)persistDraws();
+  if(rt&&Array.isArray(rt.list)){
+    const ids=new Set(rt.list.map(t=>t.id));const synced=store.getLocal('synced')||[];
+    const localOnly=S.tickets.filter(t=>!ids.has(t.id)&&!synced.includes(t.id));
+    S.tickets=rt.list.concat(localOnly);if(localOnly.length)persistTickets();else store.setLocal('tickets',S.tickets);renderMine();
+  }else if(S.tickets.length)persistTickets();
+  store.setLocal('synced',S.tickets.map(t=>t.id));
+  if(changed)analyze();
+})();
+</script>
+
+<script>
+if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+(function(){
+  const upd=document.getElementById('updbtn');if(!upd)return;
+  const box=document.createElement('div');box.style.cssText='display:flex;gap:8px;align-items:center';
+  upd.replaceWith(box);
+  const ib=document.createElement('button');ib.className='hbtn';ib.textContent='התקנה';ib.hidden=true;
+  box.append(ib,upd);
+  let ask=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;ib.hidden=false});
+  ib.addEventListener('click',async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;ib.hidden=true});
+  addEventListener('appinstalled',()=>{ib.hidden=true});
+})();
+</script>
+</body></html>
